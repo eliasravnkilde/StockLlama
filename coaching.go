@@ -28,9 +28,17 @@ func movePurpose(pos *chess.Position, m *chess.Move) string {
 	}
 	return "improve the position according to Stockfish"
 }
+
+// positionAdvice gives the coach the text of the same suggestion used by hints.
 func positionAdvice(p *profile, pos *chess.Position, e analyser) (string, error) {
+	text, _, err := positionSuggestion(p, pos, e)
+	return text, err
+}
+
+// positionSuggestion returns the advice and its UCI move from one search.
+func positionSuggestion(p *profile, pos *chess.Position, e analyser) (string, string, error) {
 	if len(pos.ValidMoves()) == 0 {
-		return "Game finished Start a new game to continue", nil
+		return "Game finished Start a new game to continue", "", nil
 	}
 	for _, q := range p.Puzzles {
 		g, err := gameAt(q.FEN)
@@ -48,21 +56,21 @@ func positionAdvice(p *profile, pos *chess.Position, e analyser) (string, error)
 		if q.WinDrop > 0 {
 			label += fmt.Sprintf(" Turning point: win chance fell %d points", q.WinDrop)
 		}
-		return fmt.Sprintf("Play %s to %s This reply was available after %s played %s in a saved game %s", (chess.AlgebraicNotation{}).Encode(pos, m), movePurpose(pos, m), p.Username, q.Played, label), nil
+		return fmt.Sprintf("Play %s to %s This reply was available after %s played %s in a saved game %s", (chess.AlgebraicNotation{}).Encode(pos, m), movePurpose(pos, m), p.Username, q.Played, label), m.String(), nil
 	}
 	v, err := e.Analyse(pos.String(), 30)
 	if err != nil {
-		return "Stockfish unavailable " + report(p), nil
+		return "Stockfish unavailable " + report(p), "", nil
 	}
 	m, err := legalMove(pos, v.Move)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	note := fmt.Sprintf("Play %s to %s", (chess.AlgebraicNotation{}).Encode(pos, m), movePurpose(pos, m))
 	if len(p.Puzzles) > 0 {
-		return note + fmt.Sprintf(" Study %d saved mistakes from %s before playing them", len(p.Puzzles), p.Username), nil
+		return note + fmt.Sprintf(" Study %d saved mistakes from %s before playing them", len(p.Puzzles), p.Username), m.String(), nil
 	}
-	return note + " No matching mistake was found in the saved sample", nil
+	return note + " No matching mistake was found in the saved sample", m.String(), nil
 }
 
 // moveToken has no word boundaries so _Nf3_ is caught, and it accepts 0-0 so that spelling is rejected

@@ -37,12 +37,12 @@ func (a *app) handleHint(w http.ResponseWriter, r *http.Request) {
 		fail(w, errBadDrill)
 		return
 	}
-	text, err := positionAdvice(p, g.Position(), a)
+	text, move, err := positionSuggestion(p, g.Position(), a)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, map[string]string{"text": shortText(text)})
+	writeJSON(w, map[string]string{"text": shortText(text), "move": move})
 }
 
 func (a *app) handleCoach(w http.ResponseWriter, r *http.Request) {
