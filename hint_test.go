@@ -48,6 +48,35 @@ func TestHintReturnsTextAndUCIFromOneSuggestion(t *testing.T) {
 	check("", "Stockfish unavailable", 2)
 }
 
+func TestHintIsEmptyAfterADraw(t *testing.T) {
+	engine := &hintEngine{move: "g1f3"}
+	old := startEngine
+	startEngine = func(string, engineOptions) (searchEngine, error) { return engine, nil }
+	t.Cleanup(func() { startEngine = old })
+	a := newApp(t.TempDir())
+	a.current = fixture(t)
+	a.current.Puzzles = []puzzle{{FEN: chess.StartingPosition().String(), Best: "e2e4", Played: "a2a3"}}
+	// The starting position occurs five times, so the game is drawn with legal moves left.
+	for range 4 {
+		for _, m := range []string{"Nf3", "Nf6", "Ng1", "Ng8"} {
+			if err := a.game.MoveStr(m); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	check := func(body map[string]any, wantMove, wantText string) {
+		t.Helper()
+		code, data := request(t, a, "POST", "/api/hint", body)
+		var got map[string]string
+		if err := json.Unmarshal(data, &got); err != nil || code != 200 || got["move"] != wantMove || !strings.Contains(got["text"], wantText) || engine.calls != 0 {
+			t.Fatalf("hint = %d %s, error %v, searches %d; want move %q, text containing %q, no search", code, data, err, engine.calls, wantMove, wantText)
+		}
+	}
+	check(map[string]any{}, "", "Game finished")
+	// A saved mistake can still be practised after the game ends.
+	check(map[string]any{"mode": "drill", "index": 0}, "e2e4", "Play e4")
+}
+
 func TestCoachStillReturnsOnlyText(t *testing.T) {
 	a := newApp(t.TempDir())
 	a.current = fixture(t)
